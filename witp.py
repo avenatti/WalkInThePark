@@ -477,19 +477,170 @@ def iter_snake_walks(
             path.pop()
 
     sawtooth_pairs = [
-        ("SE", "NE"),  # Down-right, up-right (e.g., q -> a -> z -> w -> s -> x)
-        ("SW", "NW"),  # Down-left, up-left
-        ("NE", "SE"),  # Up-right, down-right
-        ("NW", "SW"),  # Up-left, down-left
+        ("SE", "NE"),
+        ("SW", "NW"),
+        ("NE", "SE"),
+        ("NW", "SW"),
     ]
 
     for sk in start_keys:
         if sk not in adj or sk in omitted:
             continue
 
-        # Run horizontal row sweeps (going down rows and going up rows)
         for init_h in ("E", "W"):
             for v_pair in (("SE", "SW"), ("NE", "NW")):
                 yield from sweep_rows(sk, [sk], init_h, v_pair)
 
+        for dir_a, dir_b in sawtooth_pairs:
+            yield from sawtooth(sk, [sk], dir_a, dir_b, True)
 
+
+def iter_mirrored_walks(
+    keys: pd.DataFrame,
+    criteria: Optional[PasswordCriteria] = None,
+    knowns: Optional[PasswordKnowns] = None,
+    anchors: Optional[list[tuple[str, str, str, str]]] = None,
+) -> Iterator[str]:
+    """
+    Generate two-hand mirrored walks where left and right hands move symmetrically
+    inward or outward across the keyboard simultaneously:
+      - Inward examples:  '1029384756', 'qpwoeiruty', 'a;sldkfjgh'
+      - Outward examples: '5647382910', 'tyrueiwoqp', 'ghfjdksla;'
+    """
+    if list(keys.columns) == ["key", "neighbors"]:
+        raise ValueError("iter_mirrored_walks requires a directional layout CSV (such as keyboard_qwerty.csv).")
+
+    min_len, max_len, omitted, start_char, end_char = _extract_bounds_and_hints(criteria, knowns)
+    adj = build_adjacency_map(keys, include_shifted=False)
+    anchor_list = anchors if anchors is not None else MIRRORED_ANCHORS
+
+    for left_start, right_start, left_dir, right_dir in anchor_list:
+        if left_start not in adj or right_start not in adj:
+            continue
+        if left_start in omitted or right_start in omitted:
+            continue
+        if start_char is not None and left_start != start_char:
+            continue
+
+        l_curr: Optional[str] = left_start
+        r_curr: Optional[str] = right_start
+        path: list[str] = [left_start, right_start]
+
+        while len(path) <= max_len:
+            candidate = "".join(path)
+            if len(candidate) >= min_len and _meets_criteria(candidate, min_len, end_char, criteria):
+                yield candidate
+
+            l_next = adj.get(l_curr, {}).get(left_dir) if l_curr else None
+            if not l_next or l_next in omitted or l_next in path:
+                break
+            path.append(l_next)
+            l_curr = l_next
+
+            if len(path) <= max_len:
+                cand_odd = "".join(path)
+                if len(cand_odd) >= min_len and _meets_criteria(cand_odd, min_len, end_char, criteria):
+                    yield cand_odd
+
+            r_next = adj.get(r_curr, {}).get(right_dir) if r_curr else None
+            if not r_next or r_next in omitted or r_next in path:
+                break
+            path.append(r_next)
+            r_curr = r_next
+
+
+def generate_keyboard_walks(
+    keys: pd.DataFrame,
+    criteria: Optional[PasswordCriteria] = None,
+    knowns: Optional[PasswordKnowns] = None,
+    include_shifted: bool = True,
+    first_shift_only: bool = False,
+    repeat_tap: int = 1,
+    max_turns: Optional[int] = 2,
+    allow_revisit: bool = False,
+    output_file: Optional[str] = None,
+) -> list[str]:
+    """
+    Generate keyboard or PIN pad walks as a list (and optionally write them to a file).
+    """
+    results: list[str] = []
+    stream = iter_keyboard_walks(
+        keys,
+        criteria=criteria,
+        knowns=knowns,
+        include_shifted=include_shifted,
+        first_shift_only=first_shift_only,
+        repeat_tap=repeat_tap,
+        max_turns=max_turns,
+        allow_revisit=allow_revisit,
+    )
+
+    if output_file:
+        with open(output_file, "w", encoding="utf-8") as fh:
+            for walk in stream:
+                fh.write(walk + "\n")
+                results.append(walk)
+    else:
+        results = list(stream)
+    return results
+
+
+def hash_walks(
+    walks: Iterable[str],
+    output_path: str = "walk_rainbow.csv",
+    algorithm: str = "sha256",
+) -> None:
+    """
+    Stream walk candidates and write plaintext,hash pairs to disk without holding all hashes in RAM.
+    """
+    with open(output_path, "w", encoding="utf-8") as fh:
+        fh.write(f"walk,{algorithm}\n")
+        for walk in walks:
+            digest = hashlib.new(algorithm, walk.encode("utf-8")).hexdigest()
+            fh.write(f"{walk},{digest}\n")
+
+
+def export_hashcat_rules(
+    walks: Iterable[str],
+    output_path: str = "witp_walks.rule",
+    mode: str = "append",
+) -> int:
+    """
+    Stream walk candidates and write Hashcat rule lines (.rule) to disk.
+
+    Args:
+        walks: Iterable of walk strings (e.g., from iter_keyboard_walks).
+        output_path: Destination .rule file path.
+        mode: 'append' ($X), 'prepend' (^X in reverse order), or 'both'.
+
+    Returns:
+        int: Total number of Hashcat rule lines written.
+    """
+    if mode not in {"append", "prepend", "both"}:
+        raise ValueError("mode must be 'append', 'prepend', or 'both'.")
+
+    def _safe_rule(tokens: list[str]) -> str:
+        line = " ".join(tokens)
+        if line.startswith("#"):
+            return ": " + line
+        return line
+
+    count = 0
+    with open(output_path, "w", encoding="utf-8") as fh:
+        for walk in walks:
+            if not walk:
+                continue
+            if mode in {"append", "both"}:
+                fh.write(_safe_rule([f"${ch}" for ch in walk]) + "\n")
+                count += 1
+            if mode in {"prepend", "both"}:
+                fh.write(_safe_rule([f"^{ch}" for ch in reversed(walk)]) + "\n")
+                count += 1
+    return count
+
+
+def read_csv_into_dataframe(filepath: str) -> pd.DataFrame:
+    """
+    Read CSV input representing an input device (keyboard or pinpad) into a DataFrame.
+    """
+    return rp.read_keys(rp.FileType.CSV, rp.PythonType.DATAFRAME, filepath)
