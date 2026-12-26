@@ -49,7 +49,7 @@ Instead of relying solely on static wordlists or brute-force permutations, WitP 
 
 1. Clone your repository:
    ```bash
-   git clone https://github.com<your-username>/WalkInThePark.git
+   git clone https://github.com/avenatti/WalkInThePark.git
    cd WalkInThePark
    ```
 2. Install dependencies (`pandas` and `numpy`):
