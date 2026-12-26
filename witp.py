@@ -2,12 +2,12 @@
 
 """ 
 -----------------------------------------------------------------------------------------------
-Walk in the Park (WitP) v1.02 - Input a keypad press options and nearest neighbors
+Walk in the Park (WitP) v1.03 - Input a keypad press options and nearest neighbors
 -----------------------------------------------------------------------------------------------
 WitP is provided by Bernard Avenatti under the MIT License agreement.
 
 Bernard Avenatti
-bjavenatti@ualr.edu
+https://www.linkedin.com/in/avenatti/
 
 Copyright (c) 2022 Bernard Avenatti.  All rights reserved.
 
@@ -31,43 +31,51 @@ Classes:
     PasswordCriteriaBuilder
     PasswordKnowns
     PasswordKnownsBuilder
+
 Functions:
-    read_generate_walks
+    build_adjacency_map
+    iter_keyboard_walks
+    generate_keyboard_walks
+    hash_walks
+    read_csv_into_dataframe
 -----------------------------------------------------------------------------------------------
 Change Log:
+2026.12.26 - Fix np.nan function-call bugs and operator precedence in PasswordKnowns filtering;
+             move criteria/knowns fields to instance attributes; add build_adjacency_map() to
+             support both directional QWERTY CSVs and 'key,neighbors' PIN pad CSVs; implement
+             DFS walk traversal with early complexity pruning, turn limits, streaming generator
+             (iter_keyboard_walks), and streaming hash export (hash_walks).
 2022.02.02 - Work on basic combinations logic generate_keyboard_walks
 2022.02.01 - Create basic function for generating qwerty keyboard walks. Define classes for input (context) objects.
 2022.01.31 - Created version 1.02
 -----------------------------------------------------------------------------------------------
 """
 
-import readkeys as rp
-import numpy as np
+import hashlib
+from typing import Iterable, Iterator, Optional
 import pandas as pd
+import readkeys as rp
 
 
 class PasswordCriteria:
-    """
-    Structure to hold requirements about passwords.
-    """
+    """Structure to hold requirements about passwords."""
+
     def __init__(self):
-        pass
-    criteria = None
-    min_length = None
-    max_length = None
-    req_numbers = None
-    req_special = None
-    req_upper = None
-    req_lower = None
-    omitted = None
+        self.criteria = None
+        self.min_length: Optional[int] = None
+        self.max_length: Optional[int] = None
+        self.req_numbers: Optional[int] = None
+        self.req_special: Optional[int] = None
+        self.req_upper: Optional[int] = None
+        self.req_lower: Optional[int] = None
+        self.omitted: Optional[Iterable[str]] = None
+
 
 class PasswordCriteriaBuilder:
-    """
-    Construct password criteria object.
-    """
+    """Construct password criteria object."""
+
     def __init__(self):
         self._passwordcriteria = PasswordCriteria()
-        return None
 
     def set_min_length(self, min_length: int):
         self._passwordcriteria.min_length = min_length
@@ -80,11 +88,11 @@ class PasswordCriteriaBuilder:
     def set_req_numbers(self, req_numbers: int):
         self._passwordcriteria.req_numbers = req_numbers
         return self
-    
+
     def set_req_special(self, req_special: int):
         self._passwordcriteria.req_special = req_special
         return self
-    
+
     def set_req_upper(self, req_upper: int):
         self._passwordcriteria.req_upper = req_upper
         return self
@@ -93,111 +101,157 @@ class PasswordCriteriaBuilder:
         self._passwordcriteria.req_lower = req_lower
         return self
 
-    def set_omitted(self, omitted: np.array):
+    def set_omitted(self, omitted: Iterable[str]):
         self._passwordcriteria.omitted = omitted
         return self
 
-    def build(self):
+    def build(self) -> PasswordCriteria:
         if self._passwordcriteria is None:
-            raise ValueError('PasswordCriteria is empty. Please construct properly.')
+            raise ValueError("PasswordCriteria is empty. Please construct properly.")
         return self._passwordcriteria
 
+
 class PasswordKnowns:
-    """
-    Structure to hold any known characters in the password.
-    """
+    """Structure to hold any known characters in the password."""
+
     def __init__(self):
-        pass
-    password = None
+        self.password: Optional[Iterable[Optional[str]]] = None
+
 
 class PasswordKnownsBuilder:
-    """
-    Construct password object.
-    """
+    """Construct password knowns object."""
+
     def __init__(self):
         self._passwordknowns = PasswordKnowns()
-        return None
 
-    def set_pass(self, password: np.array):
+    def set_pass(self, password: Iterable[Optional[str]]):
         """
-        Currently only supports: 
-        Start and stop: np.array(['start_value','stop_value'])
-        Stop: np.array([None,'stop_value'])
-        Start: np.array(['start_value'])
+        Supports:
+            Start and stop: ['start_value', 'stop_value']
+            Stop only:      [None, 'stop_value']
+            Start only:     ['start_value']
         """
         self._passwordknowns.password = password
         return self
 
-    def build(self):
+    def build(self) -> PasswordKnowns:
         if self._passwordknowns is None:
-            raise ValueError('PasswordKnowns is empty. Please construct properly.')
+            raise ValueError("PasswordKnowns is empty. Please construct properly.")
         return self._passwordknowns
 
-def generate_keyboard_walks(keys: pd.DataFrame, criteria: PasswordCriteria, knowns: PasswordKnowns):
-    """
-    Consider cyber physical system keyboard input. 
-    Consider any known password criteria: length complexity etc.
-    Consider any known password portion.
 
-    Args:
-        input_type (int): The input file format. Use FileType class.
-        output_type (int): The output data type. Use PythonType class.
-        file_path (str): Target input file path.
-    
-    Returns: Specified output_type from parameters.
+def build_adjacency_map(
+    keys: pd.DataFrame, include_shifted: bool = True
+) -> dict[str, dict[str, str]]:
     """
-    keys = keys.reset_index()
-    walks = pd.DataFrame()
-    for index, row in keys.iterrows():
-        # if no data skip 
-        if len(row) < 1:
+    Normalize either a directional QWERTY DataFrame or a 'key,neighbors' PIN pad
+    DataFrame into a unified graph: { key: { direction_label: neighbor_key } }.
+    """
+    adj: dict[str, dict[str, str]] = {}
+
+    # Format 1: PIN pad / compact adjacency list ('key', 'neighbors')
+    if list(keys.columns) == ["key", "neighbors"]:
+        for _, row in keys.iterrows():
+            k = str(row["key"])
+            neighbors = str(row["neighbors"])
+            adj[k] = {str(idx): ch for idx, ch in enumerate(neighbors)}
+        return adj
+
+    # Format 2: Directional QWERTY keyboard CSV
+    unshifted_dirs = ["NW", "NE", "E", "SE", "SW", "W"]
+    shifted_dirs = ["NWs", "NEs", "Es", "SEs", "SWs", "Ws"]
+
+    for _, row in keys.iterrows():
+        k = str(row.get("key", "")).replace("U+0020", " ")
+        s = str(row.get("s", "")).replace("U+0020", " ")
+
+        if not k:
             continue
-        # if max_length is set use that to define the array else 20...need to put this in a raml config
-        p = np.nan(criteria.max_length if (type(criteria.max_length) == type(1) and criteria.max_length > 0) else 20)
-        for character in p:
-            print('TODO')
-        # if parts of the password are known, go into condition else who cares
-        if type(knowns.password) != type(None) and len(knowns.password) > 0:
-            # starting character is known...pass over non-matching 
-            if knowns.password[0] is not None and row['key'] != knowns.password[0] or row['s'] != knowns.password[0]:
-                continue
-            if np.sum(~np.isnan(p)) == 1 and np.isnan(p(len(p) - 1)):
-                print('What to do? Fill in the value and ship it? Does that make sense.')              
-        else:
-            position = 6 # this needs to be dynamic in the future to support more than qwerty keyboard
-            print(row[position]) # this line makes no sense
-            # steps here...
-            #  
-            # print(row['key'],row['s'],row['NW'],row['NE'],row['E'],row['SE'],row['SW'],row['W'],row['NWs'],row['NEs'],row['Es'],row['SEs'],row['SWs'],row['Ws'],row['NWl'],row['NEl'],row['El'],row['SEl'],row['SWl'],row['Wl'])
-    # TODO algorithm
-    
-    r = None
-    return r
 
-def hash_walks():
+        adj.setdefault(k, {})
+        if include_shifted and s:
+            adj.setdefault(s, {})
+
+        for d in unshifted_dirs:
+            val = str(row.get(d, "")).replace("U+0020", " ")
+            if val:
+                adj[k][d] = val
+                if include_shifted and s:
+                    adj[s][d] = val
+
+        if include_shifted:
+            for d in shifted_dirs:
+                val = str(row.get(d, "")).replace("U+0020", " ")
+                if val:
+                    adj[k][d] = val
+                    if s:
+                        adj[s][d] = val
+
+    return adj
+
+
+def iter_keyboard_walks(
+    keys: pd.DataFrame,
+    criteria: Optional[PasswordCriteria] = None,
+    knowns: Optional[PasswordKnowns] = None,
+    include_shifted: bool = True,
+    max_turns: Optional[int] = 2,
+    allow_revisit: bool = False,
+) -> Iterator[str]:
     """
-    Use hashing to create walk rainbow table.
+    Lazily yield keyboard or PIN pad walk candidates matching criteria and knowns.
 
     Args:
-
-    Returns: None (File saved to application path.)
+        keys: DataFrame loaded via read_csv_into_dataframe().
+        criteria: Optional PasswordCriteria constraints.
+        knowns: Optional PasswordKnowns start/end hints.
+        include_shifted: Whether to include shifted key transitions (QWERTY only).
+        max_turns: Max directional changes allowed per walk (None for unlimited).
+        allow_revisit: Whether a walk can step back onto an already-visited key.
     """
+    criteria = criteria or PasswordCriteria()
+    min_len = criteria.min_length if (isinstance(criteria.min_length, int) and criteria.min_length > 0) else 4
+    max_len = criteria.max_length if (isinstance(criteria.max_length, int) and criteria.max_length >= min_len) else max(min_len, 12)
+    omitted = set(criteria.omitted) if criteria.omitted is not None else set()
 
-    # TODO hashing
-    print('hash_walks')
-    r = None
-    return r
+    adj = build_adjacency_map(keys, include_shifted=include_shifted)
 
-def read_csv_into_dataframe(filepath: str):
-    """
-    Read CSV input representing an input device (ie keyboard or pinpad) and output pandas dataframe.
-    Args:
-        filepath (str): Target input file path.
-    
-    Returns: pd.dataframe
-    """
-    in_type = rp.FileType.CSV
-    out_type = rp.PythonType.DATAFRAME
-    keys = rp.read_keys(in_type, out_type, filepath)
-    return keys    
+    start_char: Optional[str] = None
+    end_char: Optional[str] = None
+    if knowns is not None and knowns.password is not None:
+        pw_hints = list(knowns.password)
+        if len(pw_hints) >= 1 and pw_hints[0] is not None:
+            start_char = str(pw_hints[0])
+        if len(pw_hints) >= 2 and pw_hints[1] is not None:
+            end_char = str(pw_hints[1])
 
+    start_keys = [start_char] if start_char is not None else list(adj.keys())
+
+    def meets_criteria(candidate: str) -> bool:
+        if len(candidate) < min_len:
+            return False
+        if end_char is not None and candidate[-1] != end_char:
+            return False
+        if criteria.req_numbers and sum(c.isdigit() for c in candidate) < criteria.req_numbers:
+            return False
+        if criteria.req_upper and sum(c.isupper() for c in candidate) < criteria.req_upper:
+            return False
+        if criteria.req_lower and sum(c.islower() for c in candidate) < criteria.req_lower:
+            return False
+        if criteria.req_special and sum(not c.isalnum() for c in candidate) < criteria.req_special:
+            return False
+        return True
+
+    def can_still_meet_criteria(path: list[str]) -> bool:
+        remaining = max_len - len(path)
+        if criteria.req_numbers:
+            deficit = criteria.req_numbers - sum(c.isdigit() for c in path)
+            if deficit > remaining:
+                return False
+        if criteria.req_upper:
+            deficit = criteria.req_upper - sum(c.isupper() for c in path)
+            if deficit > remaining:
+                return False
+        if criteria.req_lower:
+            deficit = criteria.req_lower - sum(c.islower() for c in path)
+            if deficit > remaining:
