@@ -183,14 +183,33 @@ print(f"Generated {len(walks)} candidates: {walks[:5]}")
 
 ---
 
-## Custom Layout CSV Formats
+## Available Physical Layouts & Custom CSV Formats
 
-WitP supports two CSV schemas out of the box:
+WitP ships with five physical layout CSVs representing POIN pads, keyboards, etc. Feel free to add custom layouts using either of two schemas.
 
-1. **Directional Layout (`keyboard_qwerty.csv`):**
-   `key,s,NW,NE,E,SE,SW,W,NWs,NEs,Es,SEs,SWs,Ws,NWl,NEl,El,SEl,SWl,Wl`
-2. **Adjacency List (`pin_1of12.csv`):**
-   `key,neighbors` (where `neighbors` is an unseparated string of adjacent keys, e.g., `1,254`).
+### Included Layout Files
+
+| File | Default In | Schema | Physical Layout Represented |
+| :--- | :--- | :--- | :--- |
+| `keyboard_qwerty.csv` | **`cli.py` (default `-l`)** & `run.py` (`qwerty`, `rainbow`, `shifted`, `first_shift`, `snake`, `repeats`, `mirrored`) | Directional (20-col) | **Standard US QWERTY Keyboard (48 keys):** Full alphanumeric, symbol, and spacebar layout (`1234567890-=` / `qwertyuiop[]\` / `asdfghjkl;'` / `zxcvbnm,./`), mapping both unshifted and shifted physical neighbors. |
+| `keyboard_dvorak.csv` | Optional (`-l keyboard_dvorak.csv`) | Directional (20-col) | **Standard US Dvorak Keyboard (48 keys):** Ergonomic Dvorak key arrangement (`1234567890[]` / `',.pyfgcrl/=\` / `aoeuidhtns_` / `;qjkxbmwvz`), capturing Dvorak-specific horizontal and diagonal walks (`aoeu`, `',.p`, `htns`). |
+| `pin_1of12.csv` | **`run.py` (`pin` mode)** | Adjacency List | **Telephone / ATM Keypad (10 digits):** Standard 12-key phone/ATM grid (`1–2–3` on the top row, `4–5–6` middle, `7–8–9` bottom, and `0` centered below `8`, excluding `*` and `#`). |
+| `numpad_pc_std10.csv` | Optional (`-l numpad_pc_std10.csv`) | Adjacency List | **PC Numeric Keypad — Digits Only (10 digits):** Vertically inverted desktop keyboard numpad (`7–8–9` on the top row, `4–5–6` middle, `1–2–3` bottom, and `0` below `1–2–3`). |
+| `numpad_pc_full.csv` | Optional (`-l numpad_pc_full.csv`) | Adjacency List | **Full PC Numeric Keypad (15 keys):** Complete desktop numpad including `0–9` plus surrounding arithmetic and decimal keys (`/`, `*`, `-`, `+`, and `.`). |
+
+### Supported CSV Schemas
+
+1. **Directional Layout (`keyboard_qwerty.csv`, `keyboard_dvorak.csv`):**
+   ```text
+   key,s,NW,NE,E,SE,SW,W,NWs,NEs,Es,SEs,SWs,Ws,NWl,NEl,El,SEl,SWl,Wl
+   ```
+   Maps each physical key (`key`) and its shifted character (`s`) to its six compass neighbors (`NW`–`W`), shifted compass neighbors (`NWs`–`Ws`), and straight-line boundary hop counts (`NWl`–`Wl`).
+
+2. **Adjacency List (`pin_1of12.csv`, `numpad_pc_std10.csv`, `numpad_pc_full.csv`):**
+   ```text
+   key,neighbors
+   ```
+   Maps each key to an unseparated string of all directly adjacent keys (e.g., `1,254`).
 
 
 
