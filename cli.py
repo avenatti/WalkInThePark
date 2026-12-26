@@ -2,7 +2,7 @@
 
 """ 
 -----------------------------------------------------------------------------------------------
-Walk in the Park (WitP) v1.04 - Command-Line Interface (cli.py)
+Walk in the Park (WitP) v1.05 - Command-Line Interface (cli.py)
 -----------------------------------------------------------------------------------------------
 Walk in the Park (WitP) is provided by Bernard Avenatti under the MIT License agreement.
 
@@ -41,30 +41,31 @@ import witp
 
 
 def build_epilog() -> str:
+    """Format dynamic help text listing all preset modes imported from run.WORKFLOWS."""
     mode_lines = "\n".join(
-        f"  {name:<10} {meta['description']}" for name, meta in WORKFLOWS.items()
+        f"  {name:<13} {meta['description']}" for name, meta in WORKFLOWS.items()
     )
     return f"""preset modes (--mode):
 {mode_lines}
-  all        Run all preset workflows sequentially
+  all           Run all preset workflows sequentially
 
 examples:
   # 1. Run a built-in preset mode from run.py
-  python cli.py --mode shifted
+  python cli.py --mode snake
   python cli.py --mode all
 
-  # 2. Custom QWERTY walks starting with '1' (length 10-18, up to 1 turn)
-  python cli.py --layout keyboard_qwerty.csv --start 1 --min-len 10 --max-len 18 --max-turns 1
+  # 2. Custom first-key-shifted walks (e.g., '!qaz2wsx', 'Qazwsxedc')
+  python cli.py --first-shift --min-len 8 --max-len 12 --max-turns 1
 
-  # 3. Custom shifted complexity walks saved to a wordlist file
-  python cli.py --shifted --start "!" --min-len 8 --max-len 12 \\
-    --req-upper 1 --req-lower 1 --req-numbers 1 --req-special 1 -o shifted_walks.txt
+  # 3. Custom double-tap walks on a PIN pad (e.g., '112255', '225588')
+  python cli.py --layout pin_1of12.csv --repeat-tap 2 --min-len 6 --max-len 6
 
-  # 4. Stream a SHA-256 rainbow table starting from 'q'
+  # 4. Custom snake/zig-zag or mirrored walks saved to a wordlist
+  python cli.py --pattern snake --min-len 8 --max-len 16 -o snake_walks.txt
+  python cli.py --pattern mirrored --min-len 8 --max-len 12 -o mirrored_walks.txt
+
+  # 5. Stream a SHA-256 rainbow table starting from 'q'
   python cli.py --start q --min-len 8 --max-len 12 --hash sha256 -o qwerty_rainbow.csv
-
-  # 5. 4-6 digit PIN pad walks starting with '1' and ending with '0'
-  python cli.py --layout pin_1of12.csv --min-len 4 --max-len 6 --start 1 --end 0
 """
 
 
@@ -79,10 +80,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--version",
         action="version",
-        version="Walk in the Park (WitP) v1.04",
+        version="Walk in the Park (WitP) v1.05",
     )
 
-    # Preset workflow mode (from run.py)
+    # Preset workflow mode (imported from run.py)
     preset_group = parser.add_argument_group("preset workflows (from run.py)")
     preset_group.add_argument(
         "-m", "--mode",
@@ -156,23 +157,40 @@ def parse_args() -> argparse.Namespace:
         help="Known ending character (e.g. '0' or 'z')",
     )
 
-    # Traversal rules
-    walk_group = parser.add_argument_group("custom traversal options")
+    # Traversal & pattern rules
+    walk_group = parser.add_argument_group("custom traversal & pattern options")
+    walk_group.add_argument(
+        "--pattern",
+        choices=["standard", "snake", "mirrored"],
+        default="standard",
+        help="Spatial traversal algorithm: 'standard' DFS, 'snake' zig-zag, or 'mirrored' two-hand (default: standard)",
+    )
     walk_group.add_argument(
         "--shifted",
         action="store_true",
-        help="Include shifted key transitions (QWERTY layout only)",
+        help="Allow shifted key transitions throughout the walk (QWERTY layout only)",
+    )
+    walk_group.add_argument(
+        "--first-shift",
+        action="store_true",
+        help="Hold Shift ONLY on the first character (e.g., '!qaz2wsx'), then walk unshifted",
+    )
+    walk_group.add_argument(
+        "--repeat-tap",
+        type=int,
+        default=1,
+        help="Repeat each physical key N times per step (e.g., 2 -> '11223344', default: 1)",
     )
     walk_group.add_argument(
         "--max-turns",
         type=int,
         default=1,
-        help="Max compass direction changes per walk; use -1 for unlimited (default: 1)",
+        help="Max compass direction changes per walk in standard mode; -1 for unlimited (default: 1)",
     )
     walk_group.add_argument(
         "--allow-revisit",
         action="store_true",
-        help="Allow stepping back onto already-visited keys",
+        help="Allow stepping back onto already-visited keys in standard mode",
     )
 
     # Output & export
@@ -208,6 +226,8 @@ def parse_args() -> argparse.Namespace:
             parser.error("--min-len must be at least 1.")
         if args.max_len < args.min_len:
             parser.error("--max-len must be greater than or equal to --min-len.")
+        if args.repeat_tap < 1:
+            parser.error("--repeat-tap must be at least 1.")
         if args.hash_algo and args.hash_algo not in hashlib.algorithms_available:
             parser.error(f"Unsupported hash algorithm '{args.hash_algo}'.")
 
@@ -217,7 +237,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
 
-    # Run preset mode(s) from run.py if --mode was specified
+    # 1. Execute preset mode(s) from run.py if --mode was specified
     if args.mode is not None:
         if args.mode == "all":
             for workflow in WORKFLOWS.values():
@@ -226,12 +246,13 @@ def main() -> None:
             WORKFLOWS[args.mode]["func"]()
         return
 
-    # Otherwise execute custom walk generation
+    # 2. Load layout CSV for custom run
     try:
         keys = witp.read_csv_into_dataframe(args.layout)
     except OSError:
         sys.exit(1)
 
+    # 3. Build PasswordCriteria
     criteria_builder = (
         witp.PasswordCriteriaBuilder()
         .set_min_length(args.min_len)
@@ -249,35 +270,5 @@ def main() -> None:
         criteria_builder.set_omitted(list(args.omit))
     criteria = criteria_builder.build()
 
+    # 4. Build PasswordKnowns
     knowns = None
-    if args.start is not None or args.end is not None:
-        knowns = witp.PasswordKnownsBuilder().set_pass([args.start, args.end]).build()
-
-    max_turns = None if args.max_turns < 0 else args.max_turns
-    walk_stream = witp.iter_keyboard_walks(
-        keys,
-        criteria=criteria,
-        knowns=knowns,
-        include_shifted=args.shifted,
-        max_turns=max_turns,
-        allow_revisit=args.allow_revisit,
-    )
-
-    if args.limit is not None and args.limit > 0:
-        walk_stream = islice(walk_stream, args.limit)
-
-    if args.hash_algo:
-        out_file = args.output or f"rainbow_{args.hash_algo}.csv"
-        witp.hash_walks(walk_stream, output_path=out_file, algorithm=args.hash_algo)
-        print(f"Saved {args.hash_algo} rainbow table to '{out_file}'.")
-    elif args.output:
-        count = 0
-        with open(args.output, "w", encoding="utf-8") as fh:
-            for walk in walk_stream:
-                fh.write(walk + "\n")
-                count += 1
-        print(f"Wrote {count} walks to '{args.output}'.")
-    else:
-        sample = []
-        total = 0
-        for walk in walk_stream:
