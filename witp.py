@@ -7,7 +7,7 @@ Walk in the Park (WitP) v1.05 - Input a keypad press options and nearest neighbo
 WitP is provided by Bernard Avenatti under the MIT License agreement.
 
 Bernard Avenatti
-https://linkedin.com
+https://www.linkedin.com/in/avenatti/
 
 Copyright (c) 2022-2026 Bernard Avenatti.  All rights reserved.
 
@@ -42,6 +42,8 @@ Functions:
     read_csv_into_dataframe
 -----------------------------------------------------------------------------------------------
 Change Log:
+2026.12.26 - Validate first-shift configuration and reject incompatible layouts
+             and starting-character hints; preserve bounded policy sample limits.
 2026.12.26 - Add bounded synthetic sample revisit modes and physical-key mapping.
 2026.12.26 - Correct repeat-tap maximum length enforcement in iter_keyboard_walks();
              reject oversized candidates before yielding and enforce both length boundaries.
@@ -348,6 +350,19 @@ def iter_keyboard_walks(
             for val in keys["s"]
             if str(val).strip() != ""
         }
+
+    if first_shift_only:
+        shifted_chars = {
+            str(row["s"]).replace("U+0020", " ")
+            for _, row in keys.iterrows()
+            if "s" in keys.columns and pd.notna(row["s"])
+            and str(row["s"]).strip()
+            and str(row["s"]) != str(row["key"])
+        }
+        if not shifted_chars:
+            raise ValueError("first_shift_only requires a layout with shifted keys.")
+        if start_char is not None and start_char not in shifted_chars:
+            raise ValueError("first_shift_only requires a shifted starting character.")
 
     # Determine valid starting keys
     if start_char is not None:
