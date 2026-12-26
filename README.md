@@ -185,7 +185,7 @@ print(f"Generated {len(walks)} candidates: {walks[:5]}")
 
 ## Available Physical Layouts & Custom CSV Formats
 
-WitP ships with five physical layout CSVs representing POIN pads, keyboards, etc. Feel free to add custom layouts using either of two schemas.
+WitP ships with five physical layout CSVs representing PIN pads, keyboards, etc. Feel free to add custom layouts using either of two schemas.
 
 ### Included Layout Files
 
