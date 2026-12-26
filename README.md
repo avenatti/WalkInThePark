@@ -1,5 +1,16 @@
 # WalkInThePark (WitP)
 
+---
+
+## Author & License
+
+**Bernard Avenatti**  
+LinkedIn: https://www.linkedin.com/in/avenatti/
+
+Provided under the **MIT License**. Copyright (c) 2022–2026 Bernard Avenatti.
+
+---
+
 **Walk in the Park** demonstrates a new way to build password dictionaries based on k-Nearest Neighbors (kNN) physical key layouts.
 
 Instead of relying solely on static wordlists or brute-force permutations, WitP models keyboards and keypads as spatial adjacency graphs—allowing you to generate realistic geometric walks (straight lines, diagonals, snake zig-zags, two-hand mirrored patterns, double-taps, and shifted variants) constrained by password policy rules and known characters.
@@ -181,13 +192,5 @@ WitP supports two CSV schemas out of the box:
 2. **Adjacency List (`pin_1of12.csv`):**
    `key,neighbors` (where `neighbors` is an unseparated string of adjacent keys, e.g., `1,254`).
 
----
-
-## Author & License
-
-**Bernard Avenatti**  
-LinkedIn: [[https://linkedin.com](https://linkedin.com)](https://www.linkedin.com/in/avenatti/)
-
-Provided under the **MIT License**. Copyright (c) 2022–2026 Bernard Avenatti.
 
 
