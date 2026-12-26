@@ -50,17 +50,99 @@ WitP investigates physical key predictability that length and character-composit
 
 ---
 
-## Installation
+## Quick Start
 
-1. Clone your repository:
-   ```bash
-   git clone https://github.com/avenatti/WalkInThePark.git
-   cd WalkInThePark
-   ```
-2. Install dependencies (`pandas` and `numpy`):
-   ```bash
-   pip install pandas numpy
-   ```
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/avenatti/WalkInThePark.git
+cd WalkInThePark
+```
+
+### 2. Install Dependencies
+
+Python 3.10 or later is recommended. Install the required Python packages:
+
+```bash
+pip install pandas numpy
+```
+
+### 3. Verify the Installation
+
+Confirm the installed version:
+
+```bash
+python cli.py --version
+```
+
+Expected output:
+
+```text
+Walk in the Park (WitP) v1.05
+```
+
+### 4. Explore the Command-Line Interface
+
+Display the available configuration and output options:
+
+```bash
+python cli.py --help
+```
+
+WitP supports configurable physical layouts, password complexity criteria, spatial traversal patterns, revisit restrictions, and output destinations for defensive password-policy research.
+
+### 5. Select a Physical Layout
+
+WitP includes five physical layout definitions:
+
+| Layout | File |
+|---|---|
+| US QWERTY keyboard (default) | `keyboard_qwerty.csv` |
+| US Dvorak keyboard | `keyboard_dvorak.csv` |
+| Telephone PIN pad | `pin_1of12.csv` |
+| Standard PC numeric keypad | `numpad_pc_std10.csv` |
+| Full PC numeric keypad | `numpad_pc_full.csv` |
+
+Custom physical layouts can also be defined using the supported CSV schemas.
+
+### 6. Understand and Configure the Output
+
+WitP supports three methods of handling research results:
+
+| Output Method | Description |
+|---|---|
+| Console | Displays generated samples and a summary count. |
+| Memory | Returns results through Python lists or generators. |
+| File | Saves generated results to a specified text file. |
+
+#### Output Configuration
+
+| Argument | Description | Default |
+|---|---|---|
+| `-o`, `--output` | Specifies the destination output file. | `None` |
+| `--preview` | Maximum number of samples displayed in the console. | `15` |
+| `--limit` | Maximum number of records produced by the custom CLI. | `1000` effective limit |
+
+#### Example A: Print Results to the Console
+
+Run WitP with its default settings to display up to 15 samples:
+
+```bash
+python cli.py
+```
+
+#### Example B: Write Results to a File
+
+Use the `--output` argument to save a small research sample to a text file:
+
+```bash
+python cli.py --output results.txt --limit 15
+```
+
+Results are written as UTF-8 plaintext, with one record per line. The file is saved in the current working directory unless another path is specified.
+
+By default, no output file is created. Existing output files are protected against overwriting.
+
 
 ---
 
