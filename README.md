@@ -47,7 +47,9 @@ WitP investigates physical key predictability that length and character-composit
 - **`cli.py`**: Command-line parser supporting preset modes and custom flags.
 - **Layout CSVs**: Five physical keymaps in the repo root—`keyboard_qwerty.csv` (48-key default), `keyboard_dvorak.csv` (48-key Dvorak), `pin_1of12.csv` (10-digit phone/ATM keypad), `numpad_pc_std10.csv` (10-digit desktop numpad), and `numpad_pc_full.csv` (15-key numpad with operators).
 
-
+<p align="center">
+  <img src="img/architecture.png" width="800" alt="WitP Application Architecture and Data Flow">
+</p>
 ---
 
 ## Quick Start
