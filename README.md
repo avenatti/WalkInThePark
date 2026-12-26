@@ -95,13 +95,13 @@ WitP supports configurable physical layouts, password complexity criteria, spati
 
 WitP includes five physical layout definitions:
 
-| Layout | File |
-|---|---|
-| US QWERTY keyboard (default) | `keyboard_qwerty.csv` |
-| US Dvorak keyboard | `keyboard_dvorak.csv` |
-| Telephone PIN pad | `pin_1of12.csv` |
-| Standard PC numeric keypad | `numpad_pc_std10.csv` |
-| Full PC numeric keypad | `numpad_pc_full.csv` |
+| Layout | File | Physical Layout |
+|---|---|---|
+| US QWERTY keyboard (default) | `keyboard_qwerty.csv` | <img src="img/keyboard_qwerty.png" width="400" alt="QWERTY keyboard"> |
+| US Dvorak keyboard | `keyboard_dvorak.csv` | <img src="img/keyboard_dvorak.png" width="400" alt="Dvorak keyboard"> |
+| Telephone PIN pad | `pin_1of12.csv` | <img src="img/PIN.png" width="150" alt="Telephone PIN pad"> |
+| Standard PC numeric keypad | `numpad_pc_std10.csv` | <img src="img/numpad_pcstd10.png" width="150" alt="Standard PC numeric keypad"> |
+| Full PC numeric keypad | `numpad_pc_full.csv` | <img src="img/numpad_pcfull.png" width="150" alt="Full PC numeric keypad"> |
 
 Custom physical layouts can also be defined using the supported CSV schemas.
 
