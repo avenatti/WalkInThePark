@@ -231,6 +231,21 @@ def parse_args() -> argparse.Namespace:
         if args.hash_algo and args.hash_algo not in hashlib.algorithms_available:
             parser.error(f"Unsupported hash algorithm '{args.hash_algo}'.")
 
+        for flag, value in (
+            ("--req-upper", args.req_upper),
+            ("--req-lower", args.req_lower),
+            ("--req-numbers", args.req_numbers),
+            ("--req-special", args.req_special),
+            ("--preview", args.preview),
+            ("--limit", args.limit),
+        ):
+            if value is not None and value < 0:
+                parser.error(f"{flag} must be nonnegative.")
+        if args.max_turns < -1:
+            parser.error("--max-turns must be -1 or nonnegative.")
+        if args.shifted and args.first_shift:
+            parser.error("--shifted and --first-shift are mutually exclusive.")
+
     return args
 
 
@@ -272,3 +287,18 @@ def main() -> None:
 
     # 4. Build PasswordKnowns
     knowns = None
+
+    # Custom execution is not implemented in the supplied source.
+    print("Custom execution is not implemented.", file=sys.stderr)
+    sys.exit(1)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nInterrupted.", file=sys.stderr)
+        sys.exit(130)
+    except (OSError, ValueError) as err:
+        print(f"Error: {err}", file=sys.stderr)
+        sys.exit(1)
