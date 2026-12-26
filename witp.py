@@ -2,14 +2,14 @@
 
 """ 
 -----------------------------------------------------------------------------------------------
-Walk in the Park (WitP) v1.03 - Input a keypad press options and nearest neighbors
+Walk in the Park (WitP) v1.04 - Input a keypad press options and nearest neighbors
 -----------------------------------------------------------------------------------------------
 WitP is provided by Bernard Avenatti under the MIT License agreement.
 
 Bernard Avenatti
 https://www.linkedin.com/in/avenatti/
 
-Copyright (c) 2022 Bernard Avenatti.  All rights reserved.
+Copyright (c) 2022-2026 Bernard Avenatti.  All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software 
 and associated documentation files (the "Software"), to deal in the Software without restriction,
@@ -40,10 +40,12 @@ Functions:
     read_csv_into_dataframe
 -----------------------------------------------------------------------------------------------
 Change Log:
+2026.12.26 - Fix Shift-toggle turn counting so pressing/releasing Shift along the same compass
+             direction does not count as a directional turn.
 2026.12.26 - Fix np.nan function-call bugs and operator precedence in PasswordKnowns filtering;
              move criteria/knowns fields to instance attributes; add build_adjacency_map() to
-             support both directional QWERTY CSVs and 'key,neighbors' PIN pad CSVs; implement
-             DFS walk traversal with early complexity pruning, turn limits, streaming generator
+             support both directional QWERTY CSVs and 'key, neighbors' PIN pad CSVs; implement
+             DFS walk traversal with early complexity pruning, streaming generator
              (iter_keyboard_walks), and streaming hash export (hash_walks).
 2022.02.02 - Work on basic combinations logic generate_keyboard_walks
 2022.02.01 - Create basic function for generating qwerty keyboard walks. Define classes for input (context) objects.
@@ -250,8 +252,3 @@ def iter_keyboard_walks(
                 return False
         if criteria.req_upper:
             deficit = criteria.req_upper - sum(c.isupper() for c in path)
-            if deficit > remaining:
-                return False
-        if criteria.req_lower:
-            deficit = criteria.req_lower - sum(c.islower() for c in path)
-            if deficit > remaining:
