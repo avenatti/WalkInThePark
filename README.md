@@ -186,7 +186,7 @@ WitP supports two CSV schemas out of the box:
 ## Author & License
 
 **Bernard Avenatti**  
-LinkedIn: [https://linkedin.com](https://linkedin.com)
+LinkedIn: [[https://linkedin.com](https://linkedin.com)](https://www.linkedin.com/in/avenatti/)
 
 Provided under the **MIT License**. Copyright (c) 2022–2026 Bernard Avenatti.
 
