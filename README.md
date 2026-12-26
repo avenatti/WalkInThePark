@@ -34,14 +34,12 @@ Instead of relying solely on static wordlists or brute-force permutations, WitP 
 
 ## Project Structure
 
-| File | Description |
-| :--- | :--- |
-| `witp.py` | Core library: graph builder, builder classes (`PasswordCriteriaBuilder`, `PasswordKnownsBuilder`), spatial walk generators (`standard`, `snake`, `mirrored`), and rainbow table streamer. |
-| `readkeys.py` | CSV loader (`read_keys`) with strict string preservation and spacebar normalization. |
-| `run.py` | Pre-configured walk workflows (`qwerty`, `rainbow`, `shifted`, `first_shift`, `snake`, `repeats`, `mirrored`, `pin`) exposed as callable functions and a `WORKFLOWS` registry. |
-| `cli.py` | `argparse` command-line interface supporting both `--mode` presets and custom walk/pattern/export flags. |
-| `keyboard_qwerty.csv` | 48-key standard US QWERTY layout with unshifted/shifted neighbors and directional run lengths. |
-| `pin_1of12.csv` | 10-digit telephone/ATM PIN pad adjacency map (`0`–`9`). |
+- **`witp.py`**: Core graph engine, criteria/hint builders, spatial walk generators, and hash streamer.
+- **`readkeys.py`**: Strict-string CSV loader and spacebar normalizer.
+- **`run.py`**: Eight preset walk routines and the `WORKFLOWS` CLI registry.
+- **`cli.py`**: Command-line parser supporting preset modes and custom flags.
+- **Layout CSVs**: Five physical keymaps in the repo root—`keyboard_qwerty.csv` (48-key default), `keyboard_dvorak.csv` (48-key Dvorak), `pin_1of12.csv` (10-digit phone/ATM keypad), `numpad_pc_std10.csv` (10-digit desktop numpad), and `numpad_pc_full.csv` (15-key numpad with operators).
+
 
 ---
 
