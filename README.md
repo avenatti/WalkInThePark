@@ -11,25 +11,31 @@ Provided under the **MIT License**. Copyright (c) 2022–2026 Bernard Avenatti.
 
 ---
 
-**Walk in the Park** 
-Walk in the Park (WitP) is a spatial password-policy research tool designed to identify physically predictable keyboard patterns that conventional password complexity requirements may fail to detect. Its outputs support the development of password denylists and improved password-strength assessment mechanisms.
+**Walk in the Park (WitP)** is a spatial password-policy research tool designed to identify physically predictable keyboard patterns that conventional password complexity requirements may fail to detect. Its outputs support the development of password denylists and improved password-strength assessment mechanisms.
 
 Instead of relying solely on static wordlists or brute-force permutations, WitP models keyboards and keypads as spatial adjacency graphs—allowing you to generate realistic geometric walks (straight lines, diagonals, snake zig-zags, two-hand mirrored patterns, double-taps, and shifted variants) constrained by password policy rules and known characters.
 
 ---
 
+## Research Objective
+
+WitP investigates physical key predictability that length and character-composition checks can miss. Synthetic samples support defensive denylist development and spatial password-strength research; they are not exhaustive denylists or substitutes for compromised-password screening.
+
+**Version:** 1.05 (research prototype).
+
 ## Features
 
-- **Unified Spatial Graph Engine (`witp.py`):** Automatically normalizes both directional QWERTY layouts (`NW`, `NE`, `E`, `SE`, `SW`, `W` + shifted `NWs`–`Ws`) and compact PIN pad adjacency lists (`key,neighbors`).
+- **Unified Spatial Graph Engine (`witp.py`):** Automatically normalizes both directional keyboard layouts (QWERTY and Dvorak) (`NW`, `NE`, `E`, `SE`, `SW`, `W` + shifted `NWs`–`Ws`) and compact PIN pad adjacency lists (`key,neighbors`).
 - **Ergonomic & Pattern-Based Walk Generators:**
   - **Standard DFS Walks (`iter_keyboard_walks`):** Straight-line and bounded-turn (`max_turns`) walks with Shift-aware compass tracking.
-  - **First-Key Shifted Walks (`first_shift_only`):** Holds `Shift` only on the first key (e.g., `!qaz2wsx`, `Qazwsxedc`) and walks unshifted afterward.
+  - **First-Key Shifted Walks (`first_shift_only`):** Requires `Shift` on the first physical key (e.g., `!qaz2wsx`, `Qazwsxedc`) and walks unshifted afterward.
   - **Repeat-Tap Walks (`repeat_tap`):** Repeats each physical key N times per step (e.g., `11223344`, `qqwweerr`).
   - **Snake / Zig-Zag Walks (`iter_snake_walks`):** Boustrophedon row-sweeps (`1234567890poiuytrewq`) and diagonal sawtooth zig-zags (`qazwsxedc`).
   - **Two-Hand Mirrored Walks (`iter_mirrored_walks`):** Symmetric inward and outward keystrokes across both hands (`qpwoeiruty`, `1029384756`).
 - **Policy & Complexity Filtering (`PasswordCriteriaBuilder`):** Filter and prune candidates early using `min_length`, `max_length`, `req_upper`, `req_lower`, `req_numbers`, `req_special`, and `omitted` keys.
 - **Known-Character Hints (`PasswordKnownsBuilder`):** Constrain walks by a known starting character, ending character, or both.
-- **Memory-Safe Streaming & Rainbow Tables:** Lazily yields candidates via Python generators and streams plaintext/digest pairs directly to CSV via `hash_walks()`.
+- **Streaming and legacy hash lookup export:** Generator interfaces support streaming; some legacy workflows materialize lists. Plaintext/digest CSV exports are precomputed hash lookup tables, not rainbow tables. CSV serialization remains under review.
+- **Bounded revisit modes:** The synthetic policy-sampling interface distinguishes physical-key identity, character identity, and unrestricted revisits. The underlying legacy engine retains its Boolean revisit parameter.
 
 ---
 
@@ -37,7 +43,7 @@ Instead of relying solely on static wordlists or brute-force permutations, WitP 
 
 - **`witp.py`**: Core graph engine, criteria/hint builders, spatial walk generators, and hash streamer.
 - **`readkeys.py`**: Strict-string CSV loader and spacebar normalizer.
-- **`run.py`**: Eight preset walk routines and the `WORKFLOWS` CLI registry.
+- **`run.py`**: Eight legacy preset routines, the `WORKFLOWS` registry, and a bounded policy-sampling wrapper.
 - **`cli.py`**: Command-line parser supporting preset modes and custom flags.
 - **Layout CSVs**: Five physical keymaps in the repo root—`keyboard_qwerty.csv` (48-key default), `keyboard_dvorak.csv` (48-key Dvorak), `pin_1of12.csv` (10-digit phone/ATM keypad), `numpad_pc_std10.csv` (10-digit desktop numpad), and `numpad_pc_full.csv` (15-key numpad with operators).
 
@@ -58,127 +64,33 @@ Instead of relying solely on static wordlists or brute-force permutations, WitP 
 
 ---
 
-## Usage
+## Usage and Interface Status
 
-### Option A: Run Preset Workflows (`run.py` or `cli.py --mode`)
+The current custom CLI supports bounded synthetic policy testing. Its output is a sample for research, not a complete denylist. Custom samples are limited to 32 characters and 1,000 records; stdout previews default to 15 records. File output creates a new file and does not overwrite an existing file.
 
-Run all 8 built-in workflows sequentially:
-```bash
-python run.py
-```
+The eight legacy presets remain registered in `run.py`. They are separate from the bounded custom interface and do not uniformly inherit its limits or validation. The legacy identifier `rainbow` refers to a precomputed hash lookup export, not a true rainbow table. Legacy workflows are not the recommended interface for bounded policy testing.
 
-Or run a specific preset mode via `cli.py`:
-```bash
-python cli.py --mode snake
-python cli.py --mode all
-```
+### Revisit semantics
 
-#### Available Preset Modes (`run.WORKFLOWS`)
+| Mode | Meaning |
+| --- | --- |
+| `physical` | A physical key and its shifted variant share one identity. |
+| `character` | Shifted and unshifted characters have distinct identities (default). |
+| `unrestricted` | Revisit restrictions are disabled. |
 
-| Mode (`--mode`) | Description |
-| :--- | :--- |
-| `qwerty` | Unshifted QWERTY walks (`10–18` chars) starting with `'1'`. |
-| `rainbow` | Streams unshifted QWERTY walks (`8–12` chars, starting with `'q'`) into `qwerty_rainbow.csv` (`SHA-256`). |
-| `shifted` | Shifted QWERTY walks (`8–12` chars, starting with `'!'`) requiring uppercase, lowercase, digit, and special characters. |
-| `first_shift` | Walks holding `Shift` **only** on the first key (e.g., `!qaz2wsx`, `Qazwsxedc`) for `8–12` chars. |
-| `snake` | Boustrophedon row-sweeps and sawtooth zig-zag walks (`8–20` chars, e.g., `1234567890poiuytrewq`). |
-| `repeats` | Straight-line double-tap key walks (`8–12` chars, e.g., `11223344`, `qqwweerr`). |
-| `mirrored` | Symmetric two-hand inward/outward walks (`8–12` chars, e.g., `qpwoeiruty`, `1029384756`). |
-| `pin` | `4–6` digit PIN pad walks on `pin_1of12.csv` starting on `'1'` and ending on `'0'` without revisiting keys. |
+Consecutive repeat taps count as a single visit in the bounded standard sampling interface. Physical-mode filtering is applied to a bounded source sample and can return fewer records than requested. The legacy core API has not undergone a complete revisit-mode replacement.
 
----
+### Configuration constraints
 
-### Option B: Custom Command-Line Walks (`cli.py`)
+- Custom known-character hints and hash export are unavailable.
+- First-shift and general shifted operation are mutually exclusive in the custom CLI.
+- First-shift requires a layout with distinct shifted keys. An incompatible starting hint is rejected by the core validation.
+- First-shift, repeat-tap, nondefault revisit and turn controls are specific to standard traversal. Mirrored traversal does not support shifted operation in the custom CLI.
+- First-shift combined with repeat taps still needs a documented decision about physical-key versus character semantics.
 
-**1. First-key-shifted walks (e.g., `!qaz2wsx`, `Qazwsxedc`):**
-```bash
-python cli.py --first-shift --min-len 8 --max-len 12 --max-turns 1
-```
+### Python API status
 
-**2. Double-tap walks on a PIN pad (e.g., `112255`, `225588`):**
-```bash
-python cli.py --layout pin_1of12.csv --repeat-tap 2 --min-len 6 --max-len 6
-```
-
-**3. Snake zig-zag or two-hand mirrored walks exported to a wordlist:**
-```bash
-python cli.py --pattern snake --min-len 8 --max-len 16 -o snake_walks.txt
-python cli.py --pattern mirrored --min-len 8 --max-len 12 -o mirrored_walks.txt
-```
-
-**4. Complex shifted walks saved to a wordlist file:**
-```bash
-python cli.py --shifted --start "!" --min-len 8 --max-len 12 \
-  --req-upper 1 --req-lower 1 --req-numbers 1 --req-special 1 \
-  -o shifted_walks.txt
-```
-
-**5. Stream a SHA-256 rainbow table starting from `q`:**
-```bash
-python cli.py --start q --min-len 8 --max-len 12 --hash sha256 -o qwerty_rainbow.csv
-```
-
-#### All `cli.py` Flags
-
-| Flag | Description | Default |
-| :--- | :--- | :--- |
-| `-m`, `--mode` | Run a preset workflow (`qwerty`, `rainbow`, `shifted`, `first_shift`, `snake`, `repeats`, `mirrored`, `pin`, `all`) | `None` |
-| `-l`, `--layout` | Path to layout CSV (`keyboard_qwerty.csv` or `pin_1of12.csv`) | `keyboard_qwerty.csv` |
-| `--pattern` | Spatial traversal mode: `standard`, `snake`, or `mirrored` | `standard` |
-| `--min-len` | Minimum walk length | `8` |
-| `--max-len` | Maximum walk length | `12` |
-| `--req-upper` | Minimum uppercase characters required | `0` |
-| `--req-lower` | Minimum lowercase characters required | `0` |
-| `--req-numbers` | Minimum numeric digits required | `0` |
-| `--req-special` | Minimum special/symbol characters required | `0` |
-| `--omit` | String of characters to exclude from traversal | `""` |
-| `--start` | Known starting character | `None` |
-| `--end` | Known ending character | `None` |
-| `--shifted` | Allow shifted neighbor transitions throughout the walk (QWERTY only) | `False` |
-| `--first-shift` | Hold `Shift` only on the first key, then walk unshifted | `False` |
-| `--repeat-tap` | Repeat each physical key N times per step (e.g., `2` -> `11223344`) | `1` |
-| `--max-turns` | Max compass direction changes per walk in `standard` mode (`-1` for unlimited) | `1` |
-| `--allow-revisit` | Allow stepping back onto already-visited keys in `standard` mode | `False` |
-| `-o`, `--output` | Output file path for wordlist or rainbow table | `None` (stdout preview) |
-| `--hash` | Hash algorithm (`sha256`, `md5`, etc.) to export `walk,digest` CSV | `None` |
-| `--limit` | Cap maximum number of generated walks | `None` |
-| `--preview` | Number of sample walks printed to stdout when `-o` is not set | `15` |
-
----
-
-### Option C: Python API
-
-```python
-import witp
-
-# 1. Load keyboard layout
-keys = witp.read_csv_into_dataframe("keyboard_qwerty.csv")
-
-# 2. Define password policy criteria
-criteria = (
-    witp.PasswordCriteriaBuilder()
-    .set_min_length(8)
-    .set_max_length(12)
-    .set_req_upper(1)
-    .set_req_lower(1)
-    .set_req_numbers(1)
-    .set_req_special(1)
-    .build()
-)
-
-# 3. Define known starting/ending characters
-hints = witp.PasswordKnownsBuilder().set_pass(["!"]).build()
-
-# 4. Generate standard walks (or use iter_snake_walks / iter_mirrored_walks)
-walks = witp.generate_keyboard_walks(
-    keys,
-    criteria=criteria,
-    knowns=hints,
-    include_shifted=True,
-    max_turns=1,
-)
-print(f"Generated {len(walks)} candidates: {walks[:5]}")
-```
+`iter_policy_samples()` is the bounded standard policy-sampling interface; `run_policy_samples()` wraps it in `run.py`. The older traversal functions remain available internally and retain legacy configuration semantics. The bounded interface does not accept known-character hints or hash export. Consult the source docstrings for the current interface contract.
 
 ---
 
@@ -209,6 +121,3 @@ WitP ships with five physical layout CSVs representing PIN pads, keyboards, etc.
    key,neighbors
    ```
    Maps each key to an unseparated string of all directly adjacent keys (e.g., `1,254`).
-
-
-
