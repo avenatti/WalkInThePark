@@ -4,6 +4,10 @@
 
 # WalkInThePark (WitP)
 
+**Walk in the Park (WitP)** is a spatial password-policy research tool designed to identify physically predictable keyboard patterns that conventional password complexity requirements may fail to detect. Its outputs support the development of password denylists and improved password-strength assessment mechanisms.
+
+Instead of relying solely on static wordlists or brute-force permutations, WitP models keyboards and keypads as spatial adjacency graphs—allowing you to generate realistic geometric walks (straight lines, diagonals, snake zig-zags, two-hand mirrored patterns, double-taps, and shifted variants) constrained by password policy rules and known characters.
+
 ---
 
 ## Author & License
@@ -12,12 +16,6 @@
 LinkedIn: https://www.linkedin.com/in/avenatti/
 
 Provided under the **MIT License**. Copyright (c) 2022–2026 Bernard Avenatti.
-
----
-
-**Walk in the Park (WitP)** is a spatial password-policy research tool designed to identify physically predictable keyboard patterns that conventional password complexity requirements may fail to detect. Its outputs support the development of password denylists and improved password-strength assessment mechanisms.
-
-Instead of relying solely on static wordlists or brute-force permutations, WitP models keyboards and keypads as spatial adjacency graphs—allowing you to generate realistic geometric walks (straight lines, diagonals, snake zig-zags, two-hand mirrored patterns, double-taps, and shifted variants) constrained by password policy rules and known characters.
 
 ---
 
