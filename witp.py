@@ -7,7 +7,7 @@ Walk in the Park (WitP) v1.05 - Input a keypad press options and nearest neighbo
 WitP is provided by Bernard Avenatti under the MIT License agreement.
 
 Bernard Avenatti
-https://www.linkedin.com/in/avenatti/
+https://linkedin.com
 
 Copyright (c) 2022-2026 Bernard Avenatti.  All rights reserved.
 
@@ -42,6 +42,7 @@ Functions:
     read_csv_into_dataframe
 -----------------------------------------------------------------------------------------------
 Change Log:
+2026.12.26 - Add bounded synthetic sample revisit modes and physical-key mapping.
 2026.12.26 - Correct repeat-tap maximum length enforcement in iter_keyboard_walks();
              reject oversized candidates before yielding and enforce both length boundaries.
 2026.12.26 - Add four ergonomic walk patterns with detailed inline documentation:
@@ -650,3 +651,48 @@ def read_csv_into_dataframe(filepath: str) -> pd.DataFrame:
     Read CSV input representing an input device (keyboard or pinpad) into a DataFrame.
     """
     return rp.read_keys(rp.FileType.CSV, rp.PythonType.DATAFRAME, filepath)
+
+
+# ENH-001: bounded synthetic policy-test interface.
+from enum import Enum
+from itertools import islice
+
+
+class RevisitMode(str, Enum):
+    PHYSICAL = "physical"
+    CHARACTER = "character"
+    UNRESTRICTED = "unrestricted"
+
+
+def iter_policy_samples(keys, criteria, *, revisit_mode=RevisitMode.CHARACTER,
+                        include_shifted=False, first_shift_only=False,
+                        repeat_tap=1, max_turns=1, limit=1000):
+    """Filter a bounded synthetic sample; repeat taps count as one visit.
+
+    At most 1000 source records are examined. No known-character hints or hashes.
+    Physical filtering may return fewer records than requested.
+    """
+    mode = RevisitMode(revisit_mode)
+    if not 0 <= limit <= 1000:
+        raise ValueError("limit must be between 0 and 1000")
+    if not 1 <= criteria.min_length <= criteria.max_length <= 32:
+        raise ValueError("sample lengths must be between 1 and 32")
+    if repeat_tap < 1:
+        raise ValueError("repeat_tap must be positive")
+    identities = {}
+    for _, row in keys.iterrows():
+        key = str(row['key']).replace('U+0020', ' ')
+        shifted = str(row.get('s', '')).replace('U+0020', ' ')
+        identities[key] = key
+        if shifted:
+            identities[shifted] = key
+    source = iter_keyboard_walks(keys, criteria=criteria,
+        include_shifted=include_shifted, first_shift_only=first_shift_only,
+        repeat_tap=repeat_tap, max_turns=max_turns,
+        allow_revisit=mode is RevisitMode.UNRESTRICTED)
+    for sample in islice(source, limit):
+        if mode is RevisitMode.PHYSICAL:
+            visits = [identities.get(c, c) for c in sample[::repeat_tap]]
+            if len(visits) != len(set(visits)):
+                continue
+        yield sample
