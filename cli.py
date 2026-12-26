@@ -33,7 +33,6 @@ Change Log:
 """
 
 import argparse
-import hashlib
 from itertools import islice
 import sys
 from run import WORKFLOWS
@@ -64,8 +63,7 @@ examples:
   python cli.py --pattern snake --min-len 8 --max-len 16 -o snake_walks.txt
   python cli.py --pattern mirrored --min-len 8 --max-len 12 -o mirrored_walks.txt
 
-  # 5. Stream a SHA-256 rainbow table starting from 'q'
-  python cli.py --start q --min-len 8 --max-len 12 --hash sha256 -o qwerty_rainbow.csv
+
 """
 
 
@@ -149,12 +147,12 @@ def parse_args() -> argparse.Namespace:
     hints_group.add_argument(
         "--start",
         default=None,
-        help="Known starting character (e.g. '1' or 'q')",
+        help="Reserved; unavailable for custom synthetic datasets",
     )
     hints_group.add_argument(
         "--end",
         default=None,
-        help="Known ending character (e.g. '0' or 'z')",
+        help="Reserved; unavailable for custom synthetic datasets",
     )
 
     # Traversal & pattern rules
@@ -204,7 +202,7 @@ def parse_args() -> argparse.Namespace:
         "--hash",
         dest="hash_algo",
         default=None,
-        help="Export rainbow table (walk,digest) using a hashlib algorithm (e.g. sha256, md5)",
+        help="Reserved; unavailable for custom synthetic datasets",
     )
     output_group.add_argument(
         "--limit",
@@ -228,8 +226,16 @@ def parse_args() -> argparse.Namespace:
             parser.error("--max-len must be greater than or equal to --min-len.")
         if args.repeat_tap < 1:
             parser.error("--repeat-tap must be at least 1.")
-        if args.hash_algo and args.hash_algo not in hashlib.algorithms_available:
-            parser.error(f"Unsupported hash algorithm '{args.hash_algo}'.")
+        if args.hash_algo is not None or args.start is not None or args.end is not None:
+            parser.error("Custom synthetic datasets do not support known-character hints or hash export.")
+        if args.pattern != "standard" and (args.first_shift or args.repeat_tap != 1 or args.allow_revisit or args.max_turns != 1):
+            parser.error("First-shift, repeat-tap, revisit and turn controls require standard mode.")
+        if args.pattern == "mirrored" and args.shifted:
+            parser.error("Mirrored mode does not support --shifted.")
+        if args.max_len > 32:
+            parser.error("Synthetic samples are limited to 32 characters.")
+        if args.limit is not None and args.limit > 1000:
+            parser.error("Synthetic samples are limited to 1000 records.")
 
         for flag, value in (
             ("--req-upper", args.req_upper),
@@ -285,12 +291,34 @@ def main() -> None:
         criteria_builder.set_omitted(list(args.omit))
     criteria = criteria_builder.build()
 
-    # 4. Build PasswordKnowns
-    knowns = None
+    # 4. Select a spatial pattern for a bounded synthetic test dataset.
+    if args.pattern == "snake":
+        stream = witp.iter_snake_walks(keys, criteria=criteria, include_shifted=args.shifted)
+    elif args.pattern == "mirrored":
+        stream = witp.iter_mirrored_walks(keys, criteria=criteria)
+    else:
+        stream = witp.iter_keyboard_walks(
+            keys, criteria=criteria, include_shifted=args.shifted,
+            first_shift_only=args.first_shift, repeat_tap=args.repeat_tap,
+            max_turns=None if args.max_turns == -1 else args.max_turns,
+            allow_revisit=args.allow_revisit,
+        )
 
-    # Custom execution is not implemented in the supplied source.
-    print("Custom execution is not implemented.", file=sys.stderr)
-    sys.exit(1)
+    # 5. Stream a bounded sample for password-policy regression testing.
+    limit = args.limit if args.limit is not None else 1000
+    if args.output is None:
+        limit = min(limit, args.preview)
+    count = 0
+    if args.output is not None:
+        with open(args.output, "x", encoding="utf-8") as fh:
+            for walk in islice(stream, limit):
+                fh.write(walk + "\n")
+                count += 1
+    else:
+        for walk in islice(stream, limit):
+            print(walk)
+            count += 1
+    print(f"Generated {count} synthetic samples.", file=sys.stderr)
 
 
 if __name__ == "__main__":
