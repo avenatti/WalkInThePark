@@ -27,6 +27,7 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 -----------------------------------------------------------------------------------------------
 Change Log:
+2026.12.26 - Expose revisit modes for bounded standard policy samples.
 2026.12.26 - Create standalone cli.py entrypoint with argparse flags for layouts, password
              criteria, known start/end hints, traversal limits, wordlist export, and hashing.
 -----------------------------------------------------------------------------------------------
@@ -35,7 +36,7 @@ Change Log:
 import argparse
 from itertools import islice
 import sys
-from run import WORKFLOWS
+from run import WORKFLOWS, run_policy_samples
 import witp
 
 
@@ -186,9 +187,10 @@ def parse_args() -> argparse.Namespace:
         help="Max compass direction changes per walk in standard mode; -1 for unlimited (default: 1)",
     )
     walk_group.add_argument(
-        "--allow-revisit",
-        action="store_true",
-        help="Allow stepping back onto already-visited keys in standard mode",
+        "--revisit-mode",
+        choices=[mode.value for mode in witp.RevisitMode],
+        default="character",
+        help="Revisit semantics for bounded standard samples (default: character)",
     )
 
     # Output & export
@@ -228,7 +230,7 @@ def parse_args() -> argparse.Namespace:
             parser.error("--repeat-tap must be at least 1.")
         if args.hash_algo is not None or args.start is not None or args.end is not None:
             parser.error("Custom synthetic datasets do not support known-character hints or hash export.")
-        if args.pattern != "standard" and (args.first_shift or args.repeat_tap != 1 or args.allow_revisit or args.max_turns != 1):
+        if args.pattern != "standard" and (args.first_shift or args.repeat_tap != 1 or args.revisit_mode != "character" or args.max_turns != 1):
             parser.error("First-shift, repeat-tap, revisit and turn controls require standard mode.")
         if args.pattern == "mirrored" and args.shifted:
             parser.error("Mirrored mode does not support --shifted.")
@@ -297,11 +299,12 @@ def main() -> None:
     elif args.pattern == "mirrored":
         stream = witp.iter_mirrored_walks(keys, criteria=criteria)
     else:
-        stream = witp.iter_keyboard_walks(
+        stream = run_policy_samples(
             keys, criteria=criteria, include_shifted=args.shifted,
             first_shift_only=args.first_shift, repeat_tap=args.repeat_tap,
             max_turns=None if args.max_turns == -1 else args.max_turns,
-            allow_revisit=args.allow_revisit,
+            revisit_mode=args.revisit_mode,
+            limit=args.limit if args.limit is not None else 1000,
         )
 
     # 5. Stream a bounded sample for password-policy regression testing.
