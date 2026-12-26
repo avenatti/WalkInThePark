@@ -42,6 +42,8 @@ Functions:
     read_csv_into_dataframe
 -----------------------------------------------------------------------------------------------
 Change Log:
+2026.12.26 - Correct repeat-tap maximum length enforcement in iter_keyboard_walks();
+             reject oversized candidates before yielding and enforce both length boundaries.
 2026.12.26 - Add four ergonomic walk patterns with detailed inline documentation:
              1) repeat_tap parameter on iter_keyboard_walks (e.g., 11223344, qqwweerr)
              2) first_shift_only parameter on iter_keyboard_walks (e.g., !qaz2wsx, Qazwsxedc)
@@ -364,7 +366,11 @@ def iter_keyboard_walks(
         # Expand each visited key by `repeat_tap` (e.g. ['1', '2'] with repeat_tap=2 -> '1122')
         candidate = "".join(k * repeat_tap for k in visited_keys)
 
-        if len(candidate) >= min_len:
+        # BUG-001: Reject oversized candidates before they can be yielded.
+        if len(candidate) > max_len:
+            return
+
+        if min_len <= len(candidate) <= max_len:
             if _meets_criteria(candidate, min_len, end_char, criteria):
                 yield candidate
 
