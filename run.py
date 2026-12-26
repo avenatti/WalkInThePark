@@ -40,6 +40,7 @@ Constants:
     WORKFLOWS
 -----------------------------------------------------------------------------------------------
 Change Log:
+2026.12.26 - Add bounded policy sample workflow with revisit configuration.
 2026.12.26 - Add preset workflow functions and CLI registry entries for first_shift, snake,
              repeats, and mirrored modes (v1.05).
 2026.12.26 - Rename demo.py to run.py and refactor preset workflows into callable functions
@@ -278,3 +279,8 @@ WORKFLOWS: dict[str, dict[str, Any]] = {
 if __name__ == "__main__":
     for workflow in WORKFLOWS.values():
         workflow["func"]()
+
+
+def run_policy_samples(keys, criteria, **options):
+    """Return bounded synthetic policy samples using the selected revisit mode."""
+    return witp.iter_policy_samples(keys, criteria, **options)
