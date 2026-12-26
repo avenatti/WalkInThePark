@@ -7,7 +7,7 @@ Walk in the Park (WitP) v1.05 - Command-Line Interface (cli.py)
 Walk in the Park (WitP) is provided by Bernard Avenatti under the MIT License agreement.
 
 Bernard Avenatti
-https://linkedin.com
+https://www.linkedin.com/in/avenatti/
 
 Copyright (c) 2022-2026 Bernard Avenatti.  All rights reserved.
 
