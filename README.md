@@ -1,3 +1,6 @@
+<p align="center">
+  <img src="img/witp-whippet.png" width="600" alt="WitP Application Architecture and Data Flow">
+</p>
 # WalkInThePark (WitP)
 
 ---
